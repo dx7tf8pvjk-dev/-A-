@@ -1,0 +1,1319 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>セリエA選手しりとり</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --card: rgba(15, 23, 42, 0.88);
+      --border: rgba(148, 163, 184, 0.22);
+      --accent: #10b981;
+      --accent-glow: rgba(16, 185, 129, 0.45);
+      --gold: #f59e0b;
+      --pink: #ec4899;
+      --cyan: #06b6d4;
+      --danger: #ef4444;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      background:
+        radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.16), transparent 40%),
+        radial-gradient(circle at 85% 85%, rgba(245, 158, 11, 0.14), transparent 40%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 12px;
+      overflow-x: hidden;
+      transition: background 0.4s ease;
+    }
+    body.fever {
+      background:
+        radial-gradient(circle at 20% 20%, rgba(236, 72, 153, 0.28), transparent 45%),
+        radial-gradient(circle at 80% 20%, rgba(6, 182, 212, 0.28), transparent 45%),
+        radial-gradient(circle at 50% 90%, rgba(245, 158, 11, 0.28), transparent 45%),
+        #090416;
+    }
+    body.shake { animation: shake 0.32s ease; }
+    @keyframes shake {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-6px, 4px); }
+      40% { transform: translate(6px, -4px); }
+      60% { transform: translate(-4px, -3px); }
+      80% { transform: translate(4px, 3px); }
+    }
+    #fx-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 40;
+    }
+    #flash-overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle, rgba(255,255,255,0.45), rgba(16,185,129,0.2), transparent 70%);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 35;
+      transition: opacity 0.28s ease;
+    }
+    #flash-overlay.active { opacity: 1; }
+    #pop-banner {
+      position: fixed;
+      top: 22%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.5);
+      font-size: clamp(2rem, 8vw, 3.6rem);
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      color: #fff;
+      text-shadow: 0 0 18px var(--gold), 0 0 36px var(--pink);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 45;
+      white-space: nowrap;
+      transition: transform 0.25s cubic-bezier(.18,.89,.32,1.28), opacity 0.25s ease;
+    }
+    #pop-banner.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1.08);
+    }
+    .app {
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      position: relative;
+      z-index: 10;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      backdrop-filter: blur(10px);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 900;
+      font-size: 1rem;
+    }
+    .brand span.badge {
+      font-size: 0.68rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--accent), var(--cyan));
+      color: #022c22;
+      font-weight: 900;
+    }
+    .header-actions { display: flex; gap: 6px; align-items: center; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 18px 40px rgba(0,0,0,0.4);
+    }
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 11px 16px;
+      font-size: 0.95rem;
+      font-weight: 800;
+      cursor: pointer;
+      color: #fff;
+      transition: transform 0.12s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn-primary {
+      background: linear-gradient(135deg, #10b981, #059669);
+      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.35);
+    }
+    .btn-gold {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #111827;
+      box-shadow: 0 8px 22px rgba(245, 158, 11, 0.35);
+    }
+    .btn-pink {
+      background: linear-gradient(135deg, #ec4899, #8b5cf6);
+      box-shadow: 0 8px 22px rgba(236, 72, 153, 0.35);
+    }
+    .btn-ghost {
+      background: rgba(148, 163, 184, 0.14);
+      color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.18);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+    .btn-sm { padding: 7px 10px; font-size: 0.8rem; border-radius: 10px; }
+    .btn-block { width: 100%; }
+    .hidden { display: none !important; }
+    .hero-title {
+      font-size: 1.65rem;
+      font-weight: 900;
+      text-align: center;
+      margin-bottom: 8px;
+      background: linear-gradient(90deg, #34d399, #fbbf24, #f472b6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero-sub {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+      line-height: 1.6;
+      margin-bottom: 14px;
+    }
+    .rule-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .rule-box {
+      background: rgba(2, 6, 23, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      font-size: 0.78rem;
+      color: #cbd5e1;
+      line-height: 1.45;
+    }
+    .rule-box b { color: var(--gold); display: block; margin-bottom: 2px; }
+    .stats-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .stat-pill {
+      flex: 1;
+      background: rgba(2, 6, 23, 0.6);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 10px;
+      text-align: center;
+    }
+    .stat-pill .label { font-size: 0.7rem; color: var(--muted); }
+    .stat-pill .val { font-size: 1.25rem; font-weight: 900; color: #fff; }
+    .timer-wrap {
+      margin-bottom: 14px;
+    }
+    .timer-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      font-weight: 800;
+      margin-bottom: 5px;
+    }
+    .timer-bar-bg {
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.1);
+      overflow: hidden;
+    }
+    .timer-bar {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #10b981, #fbbf24);
+      transition: width 0.08s linear;
+    }
+    .timer-bar.danger {
+      background: linear-gradient(90deg, #ef4444, #f97316);
+      animation: pulse 0.5s infinite alternate;
+    }
+    @keyframes pulse {
+      from { opacity: 1; }
+      to { opacity: 0.45; }
+    }
+    .char-display {
+      text-align: center;
+      padding: 16px 12px;
+      background: rgba(2, 6, 23, 0.65);
+      border: 2px solid rgba(16, 185, 129, 0.45);
+      border-radius: 16px;
+      margin-bottom: 14px;
+    }
+    .char-display .sub { font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+    .char-display .char {
+      font-size: 3.4rem;
+      font-weight: 900;
+      line-height: 1.1;
+      color: var(--gold);
+      text-shadow: 0 0 18px rgba(245, 158, 11, 0.45);
+    }
+    .input-group { display: flex; gap: 8px; margin-bottom: 10px; }
+    input[type="text"] {
+      flex: 1;
+      background: rgba(2, 6, 23, 0.85);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 1rem;
+      color: #fff;
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+    .feedback {
+      min-height: 22px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-align: center;
+      margin-bottom: 10px;
+    }
+    .feedback.err { color: #fca5a5; }
+    .feedback.ok { color: #6ee7b7; }
+    .hint-box {
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 12px;
+      padding: 9px 12px;
+      font-size: 0.82rem;
+      color: #fde68a;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+    .history-list {
+      max-height: 165px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .hist-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(2, 6, 23, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 0.82rem;
+    }
+    .era-tag {
+      font-size: 0.66rem;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+      margin-left: 6px;
+    }
+    .era-tag.leg { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    .era-tag.ex { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; }
+    .over-score {
+      text-align: center;
+      padding: 14px;
+      background: rgba(2, 6, 23, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      margin-bottom: 12px;
+    }
+    .over-score .big { font-size: 2.6rem; font-weight: 900; color: var(--gold); }
+    .over-score .title { font-size: 1rem; font-weight: 800; color: #34d399; margin-top: 2px; }
+    .hosoe-box {
+      margin: 12px 0;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(245, 158, 11, 0.09);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+    .hosoe-box .head { font-weight: 900; color: #fcd34d; font-size: 0.86rem; margin-bottom: 4px; }
+    .hosoe-box p { font-size: 0.84rem; line-height: 1.55; color: #f1f5f9; }
+    .answer-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      margin-top: 8px;
+    }
+    .answer-card {
+      background: rgba(2, 6, 23, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      font-size: 0.78rem;
+    }
+    .answer-card b { display: block; color: #fff; margin-bottom: 2px; }
+    .answer-card span { color: var(--muted); font-size: 0.72rem; }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 60;
+    }
+    .modal {
+      width: 100%;
+      max-width: 460px;
+      max-height: 82vh;
+      overflow-y: auto;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .rank-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      font-size: 0.86rem;
+    }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #10b981;
+      color: #022c22;
+      font-weight: 900;
+      font-size: 0.84rem;
+      padding: 10px 16px;
+      border-radius: 999px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+      z-index: 80;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+<canvas id="fx-canvas"></canvas>
+<div id="flash-overlay"></div>
+<div id="pop-banner">GOL!!</div>
+<div id="toast" class="toast"></div>
+
+<div class="app">
+  <header class="header">
+    <div class="brand">
+      ⚽ セリエAしりとり
+      <span class="badge">SOLO</span>
+    </div>
+    <div class="header-actions">
+      <button id="btn-home-header" class="btn btn-ghost btn-sm hidden" type="button">🏠 最初</button>
+      <button id="btn-sound" class="btn btn-ghost btn-sm" type="button">🔊 ON</button>
+      <button id="btn-open-ranking" class="btn btn-gold btn-sm" type="button">🏆 ランキング</button>
+    </div>
+  </header>
+
+  <!-- スタート画面 -->
+  <section id="screen-start" class="card">
+    <h1 class="hero-title">SERIE A しりとり</h1>
+    <p class="hero-sub">現役スター・歴代レジェンド・元セリエA・日本人選手を繋げ！<br>制限時間 <b>20秒</b>・候補非表示のガチ勝負。</p>
+    <div class="rule-grid">
+      <div class="rule-box"><b>⏱️ 制限時間</b>1ターン20.0秒。残り5秒で赤く点滅＆警告音。</div>
+      <div class="rule-box"><b>🎲 ランダム出題</b>最初の1文字は毎回ランダムでスタート。</div>
+      <div class="rule-box"><b>🚫 候補非表示</b>オートコンプリート無し。自力で思い出せ！</div>
+      <div class="rule-box"><b>📊 称号システム</b>2問プロビンチャ / 5問ビッグクラブ / 10問スクデット級</div>
+    </div>
+    <div style="font-size:0.78rem; color:var(--muted); text-align:center; margin-bottom:12px;" id="db-count">収録選手を読み込み中...</div>
+    <button id="btn-start" class="btn btn-primary btn-block" type="button">▶ ゲームスタート</button>
+  </section>
+
+  <!-- プレイ画面 -->
+  <section id="screen-play" class="card hidden">
+    <div class="stats-row">
+      <div class="stat-pill"><div class="label">連続正解</div><div class="val" id="stat-score">0</div></div>
+      <div class="stat-pill"><div class="label">ハイスコア</div><div class="val" id="stat-best">0</div></div>
+      <div class="stat-pill"><div class="label">現在の称号</div><div class="val" id="stat-rank" style="font-size:0.86rem;">🌱 プリマヴェーラ</div></div>
+    </div>
+
+    <div class="timer-wrap">
+      <div class="timer-head">
+        <span>残り時間</span>
+        <span id="timer-text">20.0秒</span>
+      </div>
+      <div class="timer-bar-bg"><div id="timer-bar" class="timer-bar"></div></div>
+    </div>
+
+    <div class="char-display">
+      <div class="sub">この文字から始まる選手を入力</div>
+      <div class="char" id="current-char">あ</div>
+    </div>
+
+    <div id="hint-box" class="hint-box hidden"></div>
+
+    <form id="answer-form" class="input-group" autocomplete="off">
+      <input id="answer-input" type="text" placeholder="選手名を入力（ひらがな・カタカナOK）" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+      <button class="btn btn-primary" type="submit">送信</button>
+    </form>
+
+    <div id="feedback" class="feedback"></div>
+
+    <div style="display:flex; gap:8px;">
+      <button id="btn-hint" class="btn btn-ghost btn-sm" style="flex:1;" type="button">💡 ヒント</button>
+      <button id="btn-giveup" class="btn btn-danger btn-sm" style="flex:1;" type="button">🏳️ ギブアップ</button>
+      <button id="btn-home-play" class="btn btn-ghost btn-sm" type="button">🏠 最初</button>
+    </div>
+
+    <div id="history-list" class="history-list"></div>
+  </section>
+
+  <!-- 結果画面 -->
+  <section id="screen-over" class="card hidden">
+    <div style="text-align:center; font-size:0.85rem; color:#fca5a5; font-weight:800; margin-bottom:8px;" id="over-reason">タイムアップ！</div>
+    <div class="over-score">
+      <div class="big"><span id="over-score">0</span><span style="font-size:1.1rem;">問連続</span></div>
+      <div class="title" id="over-rank">🌱 プリマヴェーラ</div>
+      <div style="font-size:0.82rem; color:var(--muted); margin-top:4px;">ラストの文字：「<b id="over-char" style="color:var(--gold);"></b>」</div>
+    </div>
+
+    <div class="hosoe-box">
+      <div class="head">🎙️ 細江克弥さんの解説・まとめ</div>
+      <p id="hosoe-comment"></p>
+    </div>
+
+    <div style="margin-bottom:12px;">
+      <div style="font-size:0.82rem; font-weight:800; color:#e2e8f0; margin-bottom:4px;" id="answers-head">💡 出題文字から始まる選手</div>
+      <div id="answers-grid" class="answer-grid"></div>
+    </div>
+
+    <div style="display:flex; gap:8px; margin-bottom:10px;">
+      <input id="nickname-input" type="text" maxlength="16" placeholder="ランキング用の名前" />
+      <button id="btn-save-rank" class="btn btn-gold btn-sm" type="button">🏆 登録</button>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+      <button id="btn-save-img" class="btn btn-pink btn-sm" type="button">📸 結果画像を保存</button>
+      <button id="btn-share-x" class="btn btn-ghost btn-sm" type="button">𝕏 でシェア</button>
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+      <button id="btn-copy" class="btn btn-ghost btn-sm" type="button">📋 結果をコピー</button>
+      <button id="btn-home-over" class="btn btn-ghost btn-sm" type="button">🏠 最初に戻る</button>
+    </div>
+    <button id="btn-retry" class="btn btn-primary btn-block" type="button">🔄 もう一回チャレンジ</button>
+
+    <div id="img-preview-wrap" class="hidden" style="margin-top:12px; text-align:center;">
+      <img id="img-preview" alt="リザルト画像" style="width:100%; border-radius:12px; border:1px solid var(--border);" />
+    </div>
+  </section>
+</div>
+
+<!-- ランキングモーダル -->
+<div id="ranking-modal" class="modal-backdrop hidden">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 style="font-size:1.1rem;">🏆 ランキング（TOP 20）</h2>
+      <button id="btn-close-ranking" class="btn btn-ghost btn-sm" type="button">✕ 閉じる</button>
+    </div>
+    <div id="ranking-status" style="font-size:0.78rem; color:#94a3b8; margin-bottom:8px;">接続状態を確認中...</div>
+    <div id="ranking-list"></div>
+  </div>
+</div>
+
+<script type="module">
+  const firebaseConfig = {
+    apiKey: "AIzaSyDxgyygQjGvF6DGnag8zajTMqXo5PR5En8",
+    authDomain: "serieasiritori.firebaseapp.com",
+    databaseURL: "https://serieasiritori-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "serieasiritori",
+    storageBucket: "serieasiritori.firebasestorage.app",
+    messagingSenderId: "747803087077",
+    appId: "1:747803087077:web:d36cf24f77196c5277040c",
+    measurementId: "G-60FPQS4WDP"
+  };
+
+  window.__onlineRank = {
+    enabled: false,
+    ready: false,
+    items: [],
+    error: null,
+    save: async () => false
+  };
+
+  (async () => {
+    try {
+      const { initializeApp } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js");
+      const { getDatabase, ref, push, onValue } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js");
+
+      const app = initializeApp(firebaseConfig);
+      const db = getDatabase(app);
+      const rankRef = ref(db, "rankings");
+
+      window.__onlineRank.save = async (entry) => {
+        await push(rankRef, {
+          name: entry.name,
+          score: entry.score,
+          rank: entry.rank,
+          lastChar: entry.lastChar,
+          date: entry.date,
+          createdAt: Date.now()
+        });
+        return true;
+      };
+
+      onValue(
+        rankRef,
+        (snapshot) => {
+          const data = snapshot.val() || {};
+          const list = Object.values(data);
+          list.sort((a, b) => (b.score || 0) - (a.score || 0) || (b.createdAt || 0) - (a.createdAt || 0));
+          window.__onlineRank.items = list.slice(0, 20);
+          window.__onlineRank.enabled = true;
+          window.__onlineRank.ready = true;
+          window.__onlineRank.error = null;
+          if (typeof window.__onRankingUpdate === "function") window.__onRankingUpdate();
+        },
+        (err) => {
+          console.warn("Ranking snapshot error:", err);
+          window.__onlineRank.enabled = false;
+          window.__onlineRank.ready = false;
+          window.__onlineRank.error = err && err.message ? err.message : "接続エラー";
+          if (typeof window.__onRankingUpdate === "function") window.__onRankingUpdate();
+        }
+      );
+
+      window.__onlineRank.enabled = true;
+      window.__onlineRank.ready = true;
+      if (typeof window.__onRankingUpdate === "function") window.__onRankingUpdate();
+    } catch (e) {
+      console.warn("Online ranking init skipped:", e);
+      window.__onlineRank.enabled = false;
+      window.__onlineRank.ready = false;
+      window.__onlineRank.error = "オフライン環境";
+      if (typeof window.__onRankingUpdate === "function") window.__onRankingUpdate();
+    }
+  })();
+
+  // 5秒経っても接続完了しない場合はローカル表示へ切り替え
+  setTimeout(() => {
+    if (!window.__onlineRank.ready) {
+      window.__onlineRank.enabled = false;
+      window.__onlineRank.error = "タイムアウト（ローカル表示）";
+      if (typeof window.__onRankingUpdate === "function") window.__onRankingUpdate();
+    }
+  }, 5000);
+</script>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const $ = (id) => document.getElementById(id);
+
+  // ===== 選手データ [名前, クラブ, ポジション, 区分(現役/元セリエA/レジェンド), 別名配列] =====
+  const RAW_PLAYERS = [
+    // ユヴェントス
+    ["フランシスコ・コンセイソン", "ユヴェントス", "FW", "現役", ["チコ・コンセイソン", "チココンセイソン", "チコ", "コンセイソン"]],
+    ["ケナン・ユルディズ", "ユヴェントス", "FW", "現役", ["ユルディズ", "ケナン"]],
+    ["ドゥシャン・ヴラホヴィッチ", "ユヴェントス", "FW", "現役", ["ヴラホヴィッチ", "ブラホビッチ", "ヴラホビッチ"]],
+    ["テウン・コープマイネルス", "ユヴェントス", "MF", "現役", ["コープマイネルス", "コープマイナース"]],
+    ["マヌエル・ロカテッリ", "ユヴェントス", "MF", "現役", ["ロカテッリ", "ロカテリ"]],
+    ["グレイソン・ブレーメル", "ユヴェントス", "DF", "現役", ["ブレーメル", "ブレメル"]],
+    ["アンドレア・カンビアーゾ", "ユヴェントス", "DF", "現役", ["カンビアーゾ", "カンビアソ"]],
+    ["フェデリコ・ガッティ", "ユヴェントス", "DF", "現役", ["ガッティ", "ガティ"]],
+    ["ケフラン・テュラム", "ユヴェントス", "MF", "現役", ["テュラム", "ケフランテュラム"]],
+    ["ミケーレ・ディ・グレゴーリオ", "ユヴェントス", "GK", "現役", ["ディグレゴーリオ", "ディ・グレゴーリオ"]],
+    // インテル
+    ["ラウタロ・マルティネス", "インテル", "FW", "現役", ["ラウタロ", "マルティネス"]],
+    ["マルクス・テュラム", "インテル", "FW", "現役", ["テュラム", "マルクステュラム"]],
+    ["ニコロ・バレッラ", "インテル", "MF", "現役", ["バレッラ", "バレラ"]],
+    ["ハカン・チャルハノール", "インテル", "MF", "現役", ["チャルハノール"]],
+    ["アレッサンドロ・バストーニ", "インテル", "DF", "現役", ["バストーニ", "バストニ"]],
+    ["フェデリコ・ディマルコ", "インテル", "DF", "現役", ["ディマルコ"]],
+    ["ヤン・ゾマー", "インテル", "GK", "現役", ["ゾマー"]],
+    ["ヘンリク・ムヒタリアン", "インテル", "MF", "現役", ["ムヒタリアン", "ムヒタリャン"]],
+    ["デンゼル・ダンフリース", "インテル", "DF", "現役", ["ダンフリース", "ドゥンフリース"]],
+    ["バンジャマン・パヴァール", "インテル", "DF", "現役", ["パヴァール", "パバール"]],
+    // ACミラン
+    ["ラファエル・レオン", "ACミラン", "FW", "現役", ["レオン", "ラファエルレオン"]],
+    ["クリスチャン・プリシッチ", "ACミラン", "FW", "現役", ["プリシッチ", "プリシク"]],
+    ["テオ・エルナンデス", "ACミラン", "DF", "現役", ["テオ", "テオエルナンデス"]],
+    ["マイク・メニャン", "ACミラン", "GK", "現役", ["メニャン"]],
+    ["タイアニ・ラインデルス", "ACミラン", "MF", "現役", ["ラインデルス"]],
+    ["ユスフ・フォファナ", "ACミラン", "MF", "現役", ["フォファナ"]],
+    ["フィカヨ・トモリ", "ACミラン", "DF", "現役", ["トモリ"]],
+    ["ストラヒニャ・パヴロヴィッチ", "ACミラン", "DF", "現役", ["パヴロヴィッチ", "パブロビッチ"]],
+    ["アルバロ・モラタ", "ACミラン", "FW", "現役", ["モラタ"]],
+    // ナポリ
+    ["フヴィチャ・クヴァラツヘリア", "ナポリ", "FW", "現役", ["クヴァラツヘリア", "クワラツヘリア"]],
+    ["ロメル・ルカク", "ナポリ", "FW", "現役", ["ルカク"]],
+    ["スコット・マクトミネイ", "ナポリ", "MF", "現役", ["マクトミネイ"]],
+    ["スタニスラフ・ロボトカ", "ナポリ", "MF", "現役", ["ロボトカ"]],
+    ["アレッサンドロ・ボンジョルノ", "ナポリ", "DF", "現役", ["ボンジョルノ"]],
+    ["ジョヴァンニ・ディ・ロレンツォ", "ナポリ", "DF", "現役", ["ディロレンツォ", "ディ・ロレンツォ"]],
+    ["マッテオ・ポリターノ", "ナポリ", "FW", "現役", ["ポリターノ"]],
+    ["アレックス・メレト", "ナポリ", "GK", "現役", ["メレト"]],
+    // ローマ・ラツィオ
+    ["パウロ・ディバラ", "ASローマ", "FW", "現役", ["ディバラ"]],
+    ["アルテム・ドフビク", "ASローマ", "FW", "現役", ["ドフビク"]],
+    ["ロレンツォ・ペッレグリーニ", "ASローマ", "MF", "現役", ["ペッレグリーニ", "ペレグリーニ"]],
+    ["ジャンルカ・マンチーニ", "ASローマ", "DF", "現役", ["マンチーニ"]],
+    ["マティアス・スーレ", "ASローマ", "FW", "現役", ["スーレ", "ソウレ"]],
+    ["マッティア・ザッカーニ", "ラツィオ", "FW", "現役", ["ザッカーニ"]],
+    ["マッテオ・グエンドゥージ", "ラツィオ", "MF", "現役", ["グエンドゥージ", "ゲンドゥージ"]],
+    ["アレッシオ・ロマニョーリ", "ラツィオ", "DF", "現役", ["ロマニョーリ"]],
+    ["イヴァン・プロヴェデル", "ラツィオ", "GK", "現役", ["プロヴェデル", "プロベデル"]],
+    ["ペドロ・ロドリゲス", "ラツィオ", "FW", "現役", ["ペドロ"]],
+    // アタランタ・フィオレンティーナ・その他
+    ["アデモラ・ルックマン", "アタランタ", "FW", "現役", ["ルックマン"]],
+    ["マテオ・レテギ", "アタランタ", "FW", "現役", ["レテギ"]],
+    ["チャールズ・デ・ケテラエレ", "アタランタ", "FW", "現役", ["デケテラエレ", "デ・ケテラエレ"]],
+    ["エデルソン", "アタランタ", "MF", "現役", ["エデルソン"]],
+    ["モイーズ・キーン", "フィオレンティーナ", "FW", "現役", ["キーン", "モイーズキーン"]],
+    ["ダビド・デ・ヘア", "フィオレンティーナ", "GK", "現役", ["デヘア", "デ・ヘア"]],
+    ["ロビン・ゴセンス", "フィオレンティーナ", "DF", "現役", ["ゴセンス"]],
+    ["鈴木彩艶", "パルマ", "GK", "現役", ["すずきざいおん", "スズキザイオン", "ザイオン"]],
+    ["リカルド・オルソリーニ", "ボローニャ", "FW", "現役", ["オルソリーニ"]],
+    ["サミュエレ・リッチ", "トリノ", "MF", "現役", ["リッチ"]],
+    ["ニコ・パス", "コモ", "MF", "現役", ["ニコパス", "パス"]],
+    ["フロリアン・トヴァン", "ウディネーゼ", "FW", "現役", ["トヴァン"]],
+    // レジェンド & 元セリエA & 日本人
+    ["アレッサンドロ・デル・ピエロ", "ユヴェントス", "FW", "レジェンド", ["デルピエロ", "デル・ピエロ"]],
+    ["フランチェスコ・トッティ", "ASローマ", "FW", "レジェンド", ["トッティ"]],
+    ["パオロ・マルディーニ", "ACミラン", "DF", "レジェンド", ["マルディーニ"]],
+    ["ロベルト・バッジョ", "ブレシア他", "FW", "レジェンド", ["バッジョ", "ロベルトバッジョ"]],
+    ["アンドレア・ピルロ", "ACミラン他", "MF", "レジェンド", ["ピルロ"]],
+    ["ジャンルイジ・ブッフォン", "ユヴェントス他", "GK", "レジェンド", ["ブッフォン"]],
+    ["ジネディーヌ・ジダン", "ユヴェントス", "MF", "レジェンド", ["ジダン"]],
+    ["カカ", "ACミラン", "MF", "レジェンド", ["カカ"]],
+    ["アンドリー・シェフチェンコ", "ACミラン", "FW", "レジェンド", ["シェフチェンコ", "シェヴァ"]],
+    ["ズラタン・イブラヒモヴィッチ", "ACミラン他", "FW", "レジェンド", ["イブラヒモヴィッチ", "イブラ"]],
+    ["ガブリエル・バティストゥータ", "フィオレンティーナ他", "FW", "レジェンド", ["バティストゥータ"]],
+    ["パヴェル・ネドヴェド", "ユヴェントス他", "MF", "レジェンド", ["ネドヴェド", "ネドベド"]],
+    ["ハビエル・サネッティ", "インテル", "DF", "レジェンド", ["サネッティ"]],
+    ["ファビオ・カンナヴァーロ", "ユヴェントス他", "DF", "レジェンド", ["カンナヴァーロ", "カンナバーロ"]],
+    ["フィリッポ・インザーギ", "ACミラン他", "FW", "レジェンド", ["インザーギ", "ピッポ"]],
+    ["チーロ・インモービレ", "ラツィオ他", "FW", "元セリエA", ["インモービレ"]],
+    ["クリスティアーノ・ロナウド", "ユヴェントス", "FW", "元セリエA", ["ロナウド", "クリロナ"]],
+    ["モハメド・サラー", "ASローマ他", "FW", "元セリエA", ["サラー"]],
+    ["アリソン・ベッカー", "ASローマ", "GK", "元セリエA", ["アリソン"]],
+    ["キム・ミンジェ", "ナポリ", "DF", "元セリエA", ["キムミンジェ"]],
+    ["ヴィクター・オシムヘン", "ナポリ", "FW", "元セリエA", ["オシムヘン", "オシメン"]],
+    ["サンドロ・トナーリ", "ACミラン", "MF", "元セリエA", ["トナーリ"]],
+    ["フェデリコ・キエーザ", "ユヴェントス他", "FW", "元セリエA", ["キエーザ"]],
+    ["中田英寿", "ASローマ他", "MF", "レジェンド", ["なかたひでとし", "ナカタヒデトシ", "ナカタ"]],
+    ["中村俊輔", "レッジーナ", "MF", "レジェンド", ["なかむらしゅんすけ", "ナカムラシュンスケ", "ナカムラ"]],
+    ["長友佑都", "インテル", "DF", "元セリエA", ["ながともゆうと", "ナガトモユウト", "ナガトモ"]],
+    ["本田圭佑", "ACミラン", "FW", "元セリエA", ["ほんだけいすけ", "ホンダケイスケ", "ホンダ"]],
+    ["冨安健洋", "ボローニャ", "DF", "元セリエA", ["とみやすたけひろ", "トミヤスタケヒロ", "トミヤス"]],
+    ["吉田麻也", "サンプドリア", "DF", "元セリエA", ["よしだまや", "ヨシダマヤ", "ヨシダ"]],
+    ["三浦知良", "ジェノア", "FW", "レジェンド", ["みうらかずよし", "ミウラカズヨシ", "カズ"]],
+    ["柳沢敦", "サンプドリア他", "FW", "元セリエA", ["やなぎさわあつし", "ヤナギサワアツシ"]]
+  ];
+
+  // ===== 文字変換・正規化（ひらがな統一・濁点/半濁点保持） =====
+  const SMALL_MAP = { "ァ":"ア","ィ":"イ","ゥ":"ウ","ェ":"エ","ォ":"オ","ッ":"ツ","ャ":"ヤ","ュ":"ユ","ョ":"ヨ","ヮ":"ワ" };
+
+  function hiraToKata(str) {
+    return String(str || "").replace(/[\u3041-\u3096]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 0x60));
+  }
+  function kataToHira(str) {
+    return String(str || "").replace(/[\u30A1-\u30F6]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+  }
+  function stripDaku(ch) {
+    return String(ch || "").normalize("NFD").replace(/[\u3099\u309A]/g, "").normalize("NFC");
+  }
+  function normalize(str) {
+    let s = hiraToKata(String(str || "").trim());
+    s = s.replace(/[・\s　\-\.\_]/g, "");
+    return s;
+  }
+  function getFirstChar(word) {
+    const n = normalize(word);
+    if (!n) return "";
+    const ch = n[0];
+    return stripDaku(kataToHira(SMALL_MAP[ch] || ch));
+  }
+  function getLastChar(word) {
+    const n = normalize(word);
+    if (!n) return "";
+    let idx = n.length - 1;
+    while (idx >= 0 && n[idx] === "ー") idx--;
+    if (idx < 0) return "";
+    const ch = n[idx];
+    return stripDaku(kataToHira(SMALL_MAP[ch] || ch));
+  }
+  function charsMatch(a, b) {
+    if (!a || !b) return false;
+    return stripDaku(hiraToKata(a)) === stripDaku(hiraToKata(b));
+  }
+
+  // ===== データベース構築 =====
+  const PLAYERS = RAW_PLAYERS.map(([name, club, pos, era, aliases]) => {
+    const terms = new Set([normalize(name)]);
+    // 名前（フルネーム）を「・」やスペースで分割して姓・名を登録
+    name.split(/[・\s　]+/).forEach((part) => {
+      const np = normalize(part);
+      if (np.length >= 2) terms.add(np);
+    });
+    // 別名もフル表記＋「・」やスペース分割した姓・名をすべて登録
+    (aliases || []).forEach((a) => {
+      terms.add(normalize(a));
+      String(a).split(/[・\s　]+/).forEach((part) => {
+        const np = normalize(part);
+        if (np.length >= 2) terms.add(np);
+      });
+    });
+    // 漢字を含まないかな表記を保持（日本人選手の末尾ひらがな判定用）
+    const kanaSource = (aliases || []).find((a) => /^[\u3040-\u309F\u30A0-\u30FF・\s]+$/.test(a)) || name;
+    return { name, club, pos, era, terms: Array.from(terms).filter(Boolean), kanaSource };
+  });
+
+  const WORD_COUNT = PLAYERS.reduce((sum, p) => sum + p.terms.length, 0);
+  if ($("db-count")) {
+    $("db-count").textContent = `収録選手：${PLAYERS.length}名（判定ワード：${WORD_COUNT}件）`;
+  }
+
+  // ===== 安全ストレージ =====
+  function safeGetStorage(key, fallback) {
+    try {
+      const v = localStorage.getItem(key);
+      return v ? JSON.parse(v) : fallback;
+    } catch { return fallback; }
+  }
+  function safeSetStorage(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+  }
+
+  // ===== 称号 & 細江克弥さんコメント =====
+  function getRankTitle(score) {
+    if (score >= 15) return "👑 セリエA神話級";
+    if (score >= 10) return "🏆 スクデット級";
+    if (score >= 5)  return "⚡ ビッグクラブ級";
+    if (score >= 2)  return "⚽ プロビンチャ級";
+    return "🌱 プリマヴェーラ";
+  }
+
+  function renderHosoeComment(score, lastChar) {
+    const el = $("hosoe-comment");
+    if (!el) return;
+    let head = "";
+    if (score >= 15) head = `いやぁ、これはもう圧巻ですね。${score}問連続正解の「セリエA神話級」、スタジオが総立ちですよ。`;
+    else if (score >= 10) head = `素晴らしい！${score}問突破の「スクデット級」、まさに優勝争いの強度を感じさせてくれましたね。`;
+    else if (score >= 5) head = `実にいい内容ですよ。${score}問連続の「ビッグクラブ級」、戦術眼と引き出しの広さが光りましたね。`;
+    else if (score >= 2) head = `${score}問連続で「プロビンチャ級」。ここからどうギアを上げていくか、すごくワクワクしますよ。`;
+    else head = `まだまだこれからですよ！最初は誰でも「プリマヴェーラ」からのスタートですからね。`;
+
+    el.textContent = `「${head} 最後に残った文字が『${lastChar}』というのもまたニクイじゃないですか。こういうのは理屈じゃないんですよ、反射神経とカルチョ愛です。次の試合、楽しみにしてますよ！」`;
+  }
+
+  // ===== 効果音（Web Audio API） =====
+  let audioCtx = null;
+  let soundOn = true;
+  function beep(freq, dur, type = "sine", vol = 0.08) {
+    if (!soundOn) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = type;
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch {}
+  }
+  function sfxCorrect(combo) {
+    const base = 440 + Math.min(combo, 12) * 38;
+    beep(base, 0.12, "triangle", 0.1);
+    setTimeout(() => beep(base * 1.25, 0.15, "triangle", 0.1), 65);
+    setTimeout(() => beep(base * 1.5, 0.22, "sine", 0.1), 130);
+  }
+  function sfxWarn() { beep(880, 0.08, "square", 0.04); }
+  function sfxOver() {
+    beep(240, 0.25, "sawtooth", 0.08);
+    setTimeout(() => beep(170, 0.35, "sawtooth", 0.08), 160);
+  }
+
+  // ===== 紙吹雪エフェクト =====
+  const canvas = $("fx-canvas");
+  const ctx = canvas.getContext("2d");
+  let particles = [];
+  function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  window.addEventListener("resize", resizeCanvas);
+  resizeCanvas();
+
+  function spawnConfetti(count = 45) {
+    const colors = ["#10b981", "#f59e0b", "#ec4899", "#06b6d4", "#fef08a", "#ffffff"];
+    for (let i = 0; i < count; i++) {
+      particles.push({
+        x: canvas.width / 2,
+        y: canvas.height * 0.38,
+        vx: (Math.random() - 0.5) * 14,
+        vy: Math.random() * -12 - 4,
+        size: Math.random() * 7 + 4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        life: 1
+      });
+    }
+  }
+  function tickFX() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    particles = particles.filter((p) => p.life > 0.02);
+    particles.forEach((p) => {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.32;
+      p.life -= 0.018;
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x, p.y, p.size, p.size * 0.65);
+    });
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(tickFX);
+  }
+  tickFX();
+
+  function triggerPop(combo) {
+    const labels = ["GOL!!", "BRAVO!!", "FANTASTICO!!", "FEVER!!", "INCREDIBILE!!", "LEGEND!!"];
+    const text = combo >= 15 ? "神話級!!" : labels[Math.min(Math.floor(combo / 2), labels.length - 1)];
+    const b = $("pop-banner");
+    b.textContent = text;
+    b.classList.add("show");
+    $("flash-overlay").classList.add("active");
+    document.body.classList.add("shake");
+    spawnConfetti(combo >= 5 ? 75 : 42);
+    setTimeout(() => {
+      b.classList.remove("show");
+      $("flash-overlay").classList.remove("active");
+      document.body.classList.remove("shake");
+    }, 520);
+  }
+
+  // ===== トースト =====
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+  }
+
+  // ===== ゲーム状態 =====
+  const TIME_LIMIT = 20.0;
+  const state = {
+    mode: "start", // start | play | over
+    score: 0,
+    best: Number(safeGetStorage("seriea_best_v2", 0)) || 0,
+    currentChar: "あ",
+    used: new Set(),
+    history: [],
+    timeLeft: TIME_LIMIT,
+    timerId: null,
+    paused: false,
+    lastWarnSec: 99
+  };
+
+  function showScreen(mode) {
+    state.mode = mode;
+    $("screen-start").classList.toggle("hidden", mode !== "start");
+    $("screen-play").classList.toggle("hidden", mode !== "play");
+    $("screen-over").classList.toggle("hidden", mode !== "over");
+    $("btn-home-header").classList.toggle("hidden", mode === "start");
+    if (mode !== "play") document.body.classList.remove("fever");
+  }
+
+  function pickRandomStartChar() {
+    const isHira = (ch) => /^[\u3041-\u3096]$/.test(ch);
+    const candidates = new Map();
+    PLAYERS.forEach((p) => {
+      const ch = getFirstChar(p.kanaSource);
+      if (isHira(ch) && ch !== "ん") candidates.set(ch, (candidates.get(ch) || 0) + 1);
+      p.terms.forEach((t) => {
+        if (/[\u4E00-\u9FFF]/.test(t)) return; // 漢字の別名はスキップ
+        const tc = getFirstChar(t);
+        if (isHira(tc) && tc !== "ん") candidates.set(tc, (candidates.get(tc) || 0) + 1);
+      });
+    });
+    const good = Array.from(candidates.entries()).filter(([, c]) => c >= 2).map(([ch]) => ch);
+    const pool = good.length ? good : ["あ", "か", "さ", "た", "な", "ま", "ら"];
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function getCandidatesForChar(ch, excludeUsed = true) {
+    return PLAYERS.filter((p) => {
+      if (excludeUsed && state.used.has(p.name)) return false;
+      if (charsMatch(getFirstChar(p.kanaSource), ch)) return true;
+      return p.terms.some((t) => !/[\u4E00-\u9FFF]/.test(t) && charsMatch(getFirstChar(t), ch));
+    });
+  }
+
+  function stopTimer() {
+    if (state.timerId) {
+      clearInterval(state.timerId);
+      state.timerId = null;
+    }
+  }
+  function startTimer() {
+    stopTimer();
+    state.lastWarnSec = 99;
+    state.timerId = setInterval(() => {
+      if (state.paused || state.mode !== "play") return;
+      state.timeLeft = Math.max(0, state.timeLeft - 0.1);
+      updateTimerUI();
+      const sec = Math.ceil(state.timeLeft);
+      if (state.timeLeft <= 5.0 && state.timeLeft > 0 && sec < state.lastWarnSec) {
+        state.lastWarnSec = sec;
+        sfxWarn();
+      }
+      if (state.timeLeft <= 0) {
+        endGame("⏰ タイムアップ！");
+      }
+    }, 100);
+  }
+  function updateTimerUI() {
+    $("timer-text").textContent = `${state.timeLeft.toFixed(1)}秒`;
+    const pct = Math.max(0, Math.min(100, (state.timeLeft / TIME_LIMIT) * 100));
+    const bar = $("timer-bar");
+    bar.style.width = `${pct}%`;
+    bar.classList.toggle("danger", state.timeLeft <= 5.0);
+  }
+
+  function updatePlayUI() {
+    $("stat-score").textContent = state.score;
+    $("stat-best").textContent = state.best;
+    $("stat-rank").textContent = getRankTitle(state.score);
+    $("current-char").textContent = state.currentChar;
+    document.body.classList.toggle("fever", state.score >= 5);
+    renderHistory();
+  }
+
+  function escapeHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, (c) => ({
+      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+    }[c]));
+  }
+
+  function renderHistory() {
+    const box = $("history-list");
+    if (!box) return;
+    box.innerHTML = state.history.slice().reverse().map((h) => {
+      const cls = h.era === "レジェンド" ? "leg" : h.era === "元セリエA" ? "ex" : "";
+      return `
+        <div class="hist-item">
+          <div><b>${escapeHtml(h.name)}</b><span class="era-tag ${cls}">${escapeHtml(h.era)}</span></div>
+          <div style="color:var(--gold); font-weight:800;">→ ${escapeHtml(h.next)}</div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function startGame() {
+    state.score = 0;
+    state.used.clear();
+    state.history = [];
+    state.currentChar = pickRandomStartChar();
+    state.timeLeft = TIME_LIMIT;
+    state.paused = false;
+    $("hint-box").classList.add("hidden");
+    $("feedback").textContent = "";
+    $("answer-input").value = "";
+    showScreen("play");
+    updatePlayUI();
+    updateTimerUI();
+    startTimer();
+    setTimeout(() => $("answer-input").focus(), 60);
+  }
+
+  function goHome() {
+    stopTimer();
+    state.paused = false;
+    showScreen("start");
+  }
+
+  function endGame(reason) {
+    stopTimer();
+    sfxOver();
+    if (state.score > state.best) {
+      state.best = state.score;
+      safeSetStorage("seriea_best_v2", state.best);
+    }
+    $("over-reason").textContent = reason;
+    $("over-score").textContent = state.score;
+    $("over-rank").textContent = getRankTitle(state.score);
+    $("over-char").textContent = state.currentChar;
+    $("img-preview-wrap").classList.add("hidden");
+    renderHosoeComment(state.score, state.currentChar);
+
+    const cands = getCandidatesForChar(state.currentChar, true);
+    const pool = cands.length ? cands : getCandidatesForChar(state.currentChar, false);
+    const show = pool.slice(0, 6);
+    $("answers-head").textContent = `💡 「${state.currentChar}」から始まる選手（該当${pool.length}人中 ${show.length}人表示）`;
+    $("answers-grid").innerHTML = show.length
+      ? show.map((p) => `<div class="answer-card"><b>${escapeHtml(p.name)}</b><span>${escapeHtml(p.club)} / ${escapeHtml(p.pos)} (${escapeHtml(p.era)})</span></div>`).join("")
+      : `<div style="grid-column:1/-1; color:#94a3b8; font-size:0.82rem;">該当選手が見つかりませんでした</div>`;
+
+    showScreen("over");
+  }
+
+  function submitAnswer(e) {
+    e.preventDefault();
+    if (state.mode !== "play") return;
+    const raw = $("answer-input").value.trim();
+    const norm = normalize(raw);
+    const fb = $("feedback");
+    if (!norm) {
+      fb.className = "feedback err";
+      fb.textContent = "選手名を入力してください";
+      return;
+    }
+    const found = PLAYERS.find((p) => p.terms.some((t) => t === norm));
+    if (!found) {
+      fb.className = "feedback err";
+      fb.textContent = "データベースに見つかりません（別の表記でも試してね）";
+      return;
+    }
+    // 入力に漢字が含まれる場合はかな表記で頭文字・末尾を判定
+    const hasKanji = /[\u4E00-\u9FFF]/.test(norm);
+    const judgeWord = hasKanji ? found.kanaSource : norm;
+    if (!charsMatch(getFirstChar(judgeWord), state.currentChar)) {
+      fb.className = "feedback err";
+      fb.textContent = `「${state.currentChar}」から始まる選手を入力してください`;
+      return;
+    }
+    if (state.used.has(found.name)) {
+      fb.className = "feedback err";
+      fb.textContent = `${found.name} はすでに使いました！`;
+      return;
+    }
+    const last = getLastChar(judgeWord);
+    if (last === "ん") {
+      endGame(`🚫 オフサイド！「${found.name}」は「ん」で終わりました`);
+      return;
+    }
+    state.used.add(found.name);
+    state.score += 1;
+    state.history.push({ name: found.name, era: found.era, next: last });
+    state.currentChar = last;
+    state.timeLeft = TIME_LIMIT;
+    $("answer-input").value = "";
+    $("hint-box").classList.add("hidden");
+    fb.className = "feedback ok";
+    fb.textContent = `⭕ ${found.name}（${found.club}）`;
+    sfxCorrect(state.score);
+    triggerPop(state.score);
+    updatePlayUI();
+    updateTimerUI();
+  }
+
+  // ===== ランキング（オンライン優先・安全フォールバック） =====
+  function loadRankings() {
+    if (window.__onlineRank && window.__onlineRank.enabled && Array.isArray(window.__onlineRank.items)) {
+      return window.__onlineRank.items;
+    }
+    const list = safeGetStorage("seriea_rankings_v2", []);
+    return Array.isArray(list) ? list : [];
+  }
+  async function saveRanking() {
+    const inputEl = $("nickname-input");
+    const name = ((inputEl ? inputEl.value : "").trim() || "名無しのティフォージ").slice(0, 16);
+    const entry = {
+      name,
+      score: state.score,
+      rank: getRankTitle(state.score),
+      lastChar: state.currentChar,
+      date: new Date().toLocaleDateString("ja-JP")
+    };
+    if (window.__onlineRank && window.__onlineRank.enabled && window.__onlineRank.ready) {
+      try {
+        await window.__onlineRank.save(entry);
+        showToast(`🌐 ${name} の記録をオンラインランキングに保存しました！`);
+        renderRankingModal();
+        return;
+      } catch (err) {
+        console.warn("Online save failed:", err);
+        showToast("⚠️ オンライン保存に失敗したためローカルに保存します");
+      }
+    }
+    const list = safeGetStorage("seriea_rankings_v2", []);
+    const arr = Array.isArray(list) ? list : [];
+    arr.push(entry);
+    arr.sort((a, b) => b.score - a.score);
+    safeSetStorage("seriea_rankings_v2", arr.slice(0, 20));
+    showToast(`🏆 ${name} の記録を保存しました！`);
+    renderRankingModal();
+  }
+  function renderRankingModal() {
+    const statusEl = $("ranking-status");
+    if (statusEl) {
+      if (window.__onlineRank && window.__onlineRank.enabled) {
+        statusEl.textContent = "🟢 オンラインランキング接続中（リアルタイム更新）";
+      } else if (window.__onlineRank && window.__onlineRank.error) {
+        statusEl.textContent = `⚪ ローカル表示中（${window.__onlineRank.error}）`;
+      } else {
+        statusEl.textContent = "⚪ オフライン／ローカルランキング表示中";
+      }
+    }
+    const list = loadRankings();
+    const box = $("ranking-list");
+    if (!box) return;
+    if (!list.length) {
+      box.innerHTML = `<div style="text-align:center; color:#94a3b8; padding:18px;">まだ記録がありません</div>`;
+      return;
+    }
+    box.innerHTML = list.map((r, i) => `
+      <div class="rank-row">
+        <div><b>#${i + 1}</b> ${escapeHtml(r.name)} <span style="color:#94a3b8; font-size:0.75rem;">(${escapeHtml(r.rank)})</span></div>
+        <div style="font-weight:900; color:var(--gold);">${r.score}問</div>
+      </div>
+    `).join("");
+  }
+  window.__onRankingUpdate = renderRankingModal;
+
+  function openRanking() {
+    if (state.mode === "play") state.paused = true;
+    renderRankingModal();
+    $("ranking-modal").classList.remove("hidden");
+  }
+  function closeRanking() {
+    $("ranking-modal").classList.add("hidden");
+    if (state.mode === "play") state.paused = false;
+  }
+
+  // ===== 結果画像生成（1080x1080 PNG） =====
+  function generateResultImage() {
+    const c = document.createElement("canvas");
+    c.width = 1080; c.height = 1080;
+    const g = c.getContext("2d");
+
+    const bg = g.createRadialGradient(540, 420, 80, 540, 540, 760);
+    bg.addColorStop(0, "#1e1b4b");
+    bg.addColorStop(0.5, "#090416");
+    bg.addColorStop(1, "#020617");
+    g.fillStyle = bg;
+    g.fillRect(0, 0, 1080, 1080);
+
+    // ネオングロー
+    const glow1 = g.createRadialGradient(220, 220, 10, 220, 220, 360);
+    glow1.addColorStop(0, "rgba(236,72,153,0.45)");
+    glow1.addColorStop(1, "transparent");
+    g.fillStyle = glow1; g.fillRect(0, 0, 1080, 1080);
+
+    const glow2 = g.createRadialGradient(860, 820, 10, 860, 820, 380);
+    glow2.addColorStop(0, "rgba(6,182,212,0.42)");
+    glow2.addColorStop(1, "transparent");
+    g.fillStyle = glow2; g.fillRect(0, 0, 1080, 1080);
+
+    g.strokeStyle = "#f59e0b";
+    g.lineWidth = 10;
+    g.strokeRect(42, 42, 996, 996);
+
+    const name = ($("nickname-input").value.trim() || "名無しのティフォージ").slice(0, 16);
+    g.textAlign = "center";
+    g.fillStyle = "#34d399";
+    g.font = "900 44px sans-serif";
+    g.fillText("⚽ セリエA選手しりとり", 540, 145);
+
+    g.fillStyle = "#e2e8f0";
+    g.font = "800 40px sans-serif";
+    g.fillText(`PLAYER: ${name}`, 540, 225);
+
+    g.fillStyle = "#fbbf24";
+    g.font = "900 180px sans-serif";
+    g.fillText(`${state.score}問`, 540, 440);
+
+    g.fillStyle = "#f472b6";
+    g.font = "900 56px sans-serif";
+    g.fillText(getRankTitle(state.score), 540, 530);
+
+    g.fillStyle = "#94a3b8";
+    g.font = "700 36px sans-serif";
+    g.fillText("ラストの文字", 540, 645);
+
+    g.fillStyle = "#06b6d4";
+    g.font = "900 220px sans-serif";
+    g.fillText(state.currentChar, 540, 865);
+
+    g.fillStyle = "#94a3b8";
+    g.font = "700 28px sans-serif";
+    g.fillText(new Date().toLocaleDateString("ja-JP"), 540, 985);
+
+    const url = c.toDataURL("image/png");
+    $("img-preview").src = url;
+    $("img-preview-wrap").classList.remove("hidden");
+
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `seriea-shiritori-${state.score}.png`;
+    a.click();
+    showToast("📸 結果画像を保存しました！");
+  }
+
+  // ===== シェア＆コピー =====
+  function shareText() {
+    return `⚽ セリエA選手しりとりで【${state.score}問連続正解】達成！（${getRankTitle(state.score)}）\nラストの文字：「${state.currentChar}」\n#セリエAしりとり #SerieA`;
+  }
+
+  // ===== イベント登録 =====
+  $("btn-start").addEventListener("click", startGame);
+  $("btn-retry").addEventListener("click", startGame);
+  $("btn-home-header").addEventListener("click", goHome);
+  $("btn-home-play").addEventListener("click", goHome);
+  $("btn-home-over").addEventListener("click", goHome);
+  $("answer-form").addEventListener("submit", submitAnswer);
+  $("btn-giveup").addEventListener("click", () => endGame("🏳️ ギブアップしました"));
+  $("btn-hint").addEventListener("click", () => {
+    const cands = getCandidatesForChar(state.currentChar, true);
+    const hb = $("hint-box");
+    hb.classList.remove("hidden");
+    if (!cands.length) {
+      hb.textContent = "ヒント：この文字から始まる未使用選手が登録されていません";
+      return;
+    }
+    const p = cands[Math.floor(Math.random() * cands.length)];
+    hb.textContent = `💡 ヒント：${p.club} / ${p.pos}（${p.era}）`;
+  });
+  $("btn-sound").addEventListener("click", () => {
+    soundOn = !soundOn;
+    $("btn-sound").textContent = soundOn ? "🔊 ON" : "🔇 OFF";
+  });
+  $("btn-open-ranking").addEventListener("click", openRanking);
+  $("btn-close-ranking").addEventListener("click", closeRanking);
+  $("btn-save-rank").addEventListener("click", saveRanking);
+  $("btn-save-img").addEventListener("click", generateResultImage);
+  $("btn-share-x").addEventListener("click", () => {
+    window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText())}`, "_blank");
+  });
+  $("btn-copy").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(shareText());
+      showToast("📋 結果をコピーしました！");
+    } catch {
+      showToast("⚠️ コピーできませんでした");
+    }
+  });
+});
+</script>
+</body>
+</html>
